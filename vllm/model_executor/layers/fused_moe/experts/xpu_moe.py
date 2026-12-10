@@ -465,6 +465,13 @@ class XPUExpertsWNA16(XPUExperts):
 
 
 class XPUExpertsMxFp4(XPUExperts):
+    @staticmethod
+    def _supports_activation(activation: MoEActivation) -> bool:
+        return (
+            activation is MoEActivation.SWIGLUSTEP
+            or XPUExperts._supports_activation(activation)
+        )
+
     def __init__(
         self,
         moe_config: FusedMoEConfig,
