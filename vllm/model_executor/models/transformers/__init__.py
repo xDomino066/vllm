@@ -21,9 +21,11 @@ from typing import TYPE_CHECKING
 import torch.nn.functional as F
 from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
+from vllm.model_executor.models.interfaces import HasInnerState, IsAttentionFree
 from vllm.model_executor.models.transformers.base import VLLM_ATTN_ATTR
 from vllm.model_executor.models.transformers.causal import CausalMixin
 from vllm.model_executor.models.transformers.legacy import LegacyMixin
+from vllm.model_executor.models.transformers.mamba import MambaMixin
 from vllm.model_executor.models.transformers.moe import MoEMixin
 from vllm.model_executor.models.transformers.mtp import MTPMixin
 from vllm.model_executor.models.transformers.multimodal import (
@@ -134,6 +136,11 @@ class TransformersForCausalLM(CausalMixin): ...
 
 
 class TransformersMoEForCausalLM(MoEMixin, CausalMixin): ...
+
+
+class TransformersMambaForCausalLM(
+    MambaMixin, CausalMixin, HasInnerState, IsAttentionFree
+): ...
 
 
 # Multi-token prediction draft models

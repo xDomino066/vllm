@@ -1238,6 +1238,9 @@ class ModelConfig:
         ):
             cls += "ForTranscription"
         else:
+            # Mamba (v1) needs per-request state slots, see transformers/mamba.py
+            if cls == "Transformers" and self.hf_text_config.model_type == "mamba":
+                cls += "Mamba"
             cls += "ForCausalLM"
         return cls
 

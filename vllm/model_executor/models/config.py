@@ -1344,6 +1344,41 @@ class MambaModelConfig(VerifyAndUpdateConfig):
             cache_config.mamba_block_size = model_config.max_model_len
 
 
+class TransformersMambaForCausalLMConfig(MambaModelConfig):
+    @classmethod
+    def verify_and_update_config(cls, vllm_config: "VllmConfig") -> None:
+        """The Transformers modeling backend keeps Mamba (v1) states per request
+        in eager mode only, without tensor, pipeline or speculative parallelism
+        and without the prefill checkpoints prefix caching needs."""
+        model_config = vllm_config.model_config
+        parallel_config = vllm_config.parallel_config
+        if not model_config.enforce_eager:
+            raise ValueError(
+                "Mamba models in the Transformers modeling backend require "
+                "--enforce-eager."
+            )
+        if (
+            parallel_config.tensor_parallel_size != 1
+            or parallel_config.pipeline_parallel_size != 1
+        ):
+            raise ValueError(
+                "Mamba models in the Transformers modeling backend require TP=1 "
+                "and PP=1."
+            )
+        if vllm_config.speculative_config is not None:
+            raise ValueError(
+                "Mamba models in the Transformers modeling backend do not support "
+                "speculative decoding."
+            )
+        if vllm_config.cache_config.enable_prefix_caching:
+            logger.info(
+                "Disabling prefix caching: Mamba models in the Transformers "
+                "modeling backend do not support it."
+            )
+            vllm_config.cache_config.enable_prefix_caching = False
+        super().verify_and_update_config(vllm_config)
+
+
 class MiniMaxM3SparseForConditionalGenerationConfig(MiniMaxM3SparseConfig):
     INDEX_CACHE_KEYS = ("use_index_cache", "index_topk_freq", "index_skip_topk_offset")
 
@@ -1928,6 +1963,7 @@ MODELS_CONFIG_MAP: dict[str, type[VerifyAndUpdateConfig]] = {
     "LlamaNemotronVLModel": LlamaNemotronVLConfig,
     "MiniMaxM3SparseForCausalLM": MiniMaxM3SparseConfig,
     "Mamba2ForCausalLM": MambaModelConfig,
+    "TransformersMambaForCausalLM": TransformersMambaForCausalLMConfig,
     "MiniMaxM3SparseForConditionalGeneration": (
         MiniMaxM3SparseForConditionalGenerationConfig
     ),
