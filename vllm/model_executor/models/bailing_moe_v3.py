@@ -19,6 +19,7 @@ import torch.nn as nn
 from einops import rearrange
 from transformers.configuration_utils import PreTrainedConfig
 
+from vllm.compilation.breakable_cudagraph import eager_break_during_capture
 from vllm.compilation.decorators import support_torch_compile
 from vllm.config import (
     CacheConfig,
@@ -129,9 +130,12 @@ def bailing_v3_kda_attention(
     )
 
 
+# Breakable cudagraphs must not capture KDA: its prefill path launches varlen
+# kernels sized from the current batch's chunk metadata. Run it eagerly on
+# replay like the other linear-attention ops.
 direct_register_custom_op(
     op_name="bailing_v3_kda_attention",
-    op_func=bailing_v3_kda_attention,
+    op_func=eager_break_during_capture(bailing_v3_kda_attention),
     mutates_args=["core_attn_out"],
 )
 
